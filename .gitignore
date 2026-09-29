@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+# Backups de bases de datos
+backups/
+*.sql
+*.tar.gz

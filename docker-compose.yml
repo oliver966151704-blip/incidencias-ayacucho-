@@ -1,0 +1,63 @@
+services:
+
+  usuarios:
+    build: ./servicios/usuarios
+    container_name: ms-usuarios
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db-usuarios:5432/usuarios_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES}
+    depends_on:
+      - db-usuarios
+
+  db-usuarios:
+    image: postgres:16
+    container_name: db-usuarios
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: usuarios_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - usuarios_data:/var/lib/postgresql/data
+
+
+  incidencias:
+    build: ./servicios/incidencias
+    container_name: ms-incidencias
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db-incidencias:5432/incidencias_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES}
+    volumes:
+      - incidencias_uploads:/app/uploads
+    depends_on:
+      - db-incidencias
+
+  db-incidencias:
+    build:
+      context: .
+      dockerfile: Dockerfile.postgis
+    image: incidencias-ayacucho-postgis:16-3.4
+    container_name: db-incidencias
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: incidencias_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - incidencias_data:/var/lib/postgresql/data
+
+
+volumes:
+  usuarios_data:
+  incidencias_data:
+  incidencias_uploads:

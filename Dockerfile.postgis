@@ -1,0 +1,7 @@
+FROM postgres:16-bullseye AS locale
+
+FROM postgis/postgis:16-3.4
+
+COPY --from=locale /usr/lib/locale/locale-archive /usr/lib/locale/locale-archive
+
+ENV LANG=en_US.utf8
