@@ -1,10 +1,57 @@
+# Variables privadas
 .env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
+.venv-pruebas/
+
+# Node y React
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+
+# Visual Studio Code
 .vscode/
+
 # Backups de bases de datos
 backups/
 *.sql
+*.dump
+*.tar
 *.tar.gz
+
+# Logs
+*.log
+
+# Archivos temporales
+*.tmp
+
+# Resultados de cobertura de pruebas
+.coverage
+.coverage.*
+htmlcov/
+
+# Carpetas de respaldo
+frontend-respaldo-original/
+
+# Carpetas de respaldo y copias antiguas
+frontend-respaldo-original/
+incidencias-ayacucho-integrado/
+
+# Cobertura de pruebas
+.coverage
+.coverage.*
+htmlcov/
+
+.coverage-usuarios
+
+# Archivos temporales de pruebas
+servicios/incidencias/tests/uploads/
+servicios/incidencias/tests/resultados.xml
+servicios/usuarios/tests/resultados.xml

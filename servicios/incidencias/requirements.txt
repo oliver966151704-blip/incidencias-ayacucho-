@@ -6,3 +6,4 @@ python-jose[cryptography]
 geoalchemy2
 python-multipart
 psycopg[binary]
+redis

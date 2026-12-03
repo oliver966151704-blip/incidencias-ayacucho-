@@ -1,0 +1,14 @@
+﻿
+
+URL        : http://localhost:8000/salud
+CodigoHTTP : 200
+Resultado  : Correcto
+Respuesta  : {"estado":"OK","servicio":"usuarios","base_datos":"PostgreSQL"}
+
+URL        : http://localhost:8001/salud
+CodigoHTTP : 200
+Resultado  : Correcto
+Respuesta  : {"estado":"OK","servicio":"incidencias","base_datos":"PostgreSQL"}
+
+
+

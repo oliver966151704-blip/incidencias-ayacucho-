@@ -23,10 +23,16 @@ from .database import Base, engine, get_db
 from .models import Incidencia
 from .schemas import IncidenciaCrear, EstadoIncidencia
 from .security import obtener_usuario_actual
+from .cache import (
+    obtener_cache,
+    guardar_cache,
+    invalidar_cache
+
+)
 
 app = FastAPI(
     title="Microservicio de Incidencias",
-    description="Microservicio para la gestión de incidencias ciudadanas de Ayacucho",
+    description="Microservicio para la gestiÃ³n de incidencias ciudadanas de Ayacucho",
     version="1.0.0"
 )
 
@@ -42,6 +48,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:8080",
         "http://192.168.43.231:5173",
         os.getenv("FRONTEND_URL", "")
     ],
@@ -57,7 +65,7 @@ Base.metadata.create_all(bind=engine)
 def inicio():
     return {
         "mensaje": "Microservicio de Incidencias funcionando",
-        "sistema": "Gestión de Incidencias Ciudadanas - Ayacucho"
+        "sistema": "GestiÃ³n de Incidencias Ciudadanas - Ayacucho"
     }
 
 
@@ -72,11 +80,11 @@ def salud():
 
 @app.post("/incidencias")
 def crear_incidencia(
-    titulo: str = Form(...),
-    descripcion: str = Form(...),
-    categoria: str = Form(...),
-    latitud: float = Form(...),
-    longitud: float = Form(...),
+    titulo: str = Form(..., min_length=5, max_length=200),
+    descripcion: str = Form(..., min_length=10),
+    categoria: str = Form(..., min_length=3, max_length=100),
+    latitud: float = Form(..., ge=-90, le=90),
+    longitud: float = Form(..., ge=-180, le=180),
     foto: UploadFile = File(...),
     usuario_actual: dict = Depends(obtener_usuario_actual),
     db: Session = Depends(get_db)
@@ -110,6 +118,23 @@ def crear_incidencia(
             detail="El archivo debe ser una imagen"
         )
 
+    limite_bytes = 5 * 1024 * 1024
+
+    # Leer como mÃ¡ximo 5 MB + 1 byte para detectar excesos
+    contenido = foto.file.read(limite_bytes + 1)
+
+    if not contenido:
+        raise HTTPException(
+            status_code=400,
+            detail="La imagen no puede estar vacÃ­a"
+        )
+
+    if len(contenido) > limite_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="La imagen no puede superar los 5 MB"
+        )
+
     nombre_archivo = (
         f"{uuid.uuid4().hex}{extension}"
     )
@@ -118,16 +143,6 @@ def crear_incidencia(
         "/app/uploads",
         nombre_archivo
     )
-
-    contenido = foto.file.read()
-
-    limite_bytes = 5 * 1024 * 1024
-
-    if len(contenido) > limite_bytes:
-        raise HTTPException(
-            status_code=400,
-            detail="La imagen no puede superar los 5 MB"
-        )
 
     with open(ruta_archivo, "wb") as archivo:
         archivo.write(contenido)
@@ -151,6 +166,7 @@ def crear_incidencia(
     db.add(incidencia)
     db.commit()
     db.refresh(incidencia)
+    invalidar_cache()
 
     return {
         "mensaje": "Incidencia creada correctamente",
@@ -172,26 +188,36 @@ def incidencias_cercanas(
     radio_metros: float = 2000,
     db: Session = Depends(get_db)
 ):
+    clave_cache = (
+        f"incidencias:cercanas:"
+        f"{latitud:.5f}:{longitud:.5f}:{radio_metros:.2f}"
+    )
+
+    datos_cache = obtener_cache(clave_cache)
+
+    if datos_cache is not None:
+        return datos_cache
+
     punto = func.ST_SetSRID(
         func.ST_MakePoint(longitud, latitud),
         4326
     )
-    
+
     ubicacion_geography = cast(
         Incidencia.ubicacion,
         Geography
     )
-     
+
     punto_geography = cast(
         punto,
         Geography
     )
-    
+
     distancia = func.ST_Distance(
         ubicacion_geography,
         punto_geography
     )
-    
+
     incidencias = db.query(
         Incidencia,
         distancia.label("distancia_metros")
@@ -205,7 +231,7 @@ def incidencias_cercanas(
         distancia
     ).all()
 
-    return {
+    resultado = {
         "radio_metros": radio_metros,
         "latitud": latitud,
         "longitud": longitud,
@@ -225,16 +251,27 @@ def incidencias_cercanas(
             for incidencia, distancia in incidencias
         ]
     }
-    
+
+    guardar_cache(clave_cache, resultado)
+
+    return resultado
+
 @app.get("/incidencias")
 def listar_incidencias(
     db: Session = Depends(get_db)
 ):
+    clave_cache = "incidencias:listado"
+
+    datos_cache = obtener_cache(clave_cache)
+
+    if datos_cache is not None:
+        return datos_cache
+
     incidencias = db.query(Incidencia).order_by(
         Incidencia.id.desc()
     ).all()
 
-    return {
+    resultado = {
         "total": len(incidencias),
         "incidencias": [
             {
@@ -252,12 +289,22 @@ def listar_incidencias(
         ]
     }
 
+    guardar_cache(clave_cache, resultado)
+
+    return resultado
 
 @app.get("/incidencias/{incidencia_id}")
 def obtener_incidencia(
     incidencia_id: int,
     db: Session = Depends(get_db)
 ):
+    clave_cache = f"incidencias:detalle:{incidencia_id}"
+
+    datos_cache = obtener_cache(clave_cache)
+
+    if datos_cache is not None:
+        return datos_cache
+
     incidencia = db.query(Incidencia).filter(
         Incidencia.id == incidencia_id
     ).first()
@@ -268,7 +315,7 @@ def obtener_incidencia(
             detail="Incidencia no encontrada"
         )
 
-    return {
+    resultado = {
         "id": incidencia.id,
         "titulo": incidencia.titulo,
         "descripcion": incidencia.descripcion,
@@ -280,6 +327,9 @@ def obtener_incidencia(
         "foto_url": incidencia.foto_url
     }
 
+    guardar_cache(clave_cache, resultado)
+
+    return resultado
 
 @app.patch("/incidencias/{incidencia_id}/estado")
 def cambiar_estado(
@@ -293,7 +343,7 @@ def cambiar_estado(
             status_code=403,
             detail="No tienes permisos para cambiar el estado de una incidencia"
         )
-    
+
     estados_validos = [
         "REGISTRADA",
         "EN_PROCESO",
@@ -303,7 +353,7 @@ def cambiar_estado(
     if estado_data.estado not in estados_validos:
         raise HTTPException(
             status_code=400,
-            detail=f"Estado inválido. Estados permitidos: {estados_validos}"
+            detail=f"Estado invÃ¡lido. Estados permitidos: {estados_validos}"
         )
 
     incidencia = db.query(Incidencia).filter(
@@ -320,6 +370,7 @@ def cambiar_estado(
 
     db.commit()
     db.refresh(incidencia)
+    invalidar_cache()
 
     return {
         "mensaje": "Estado actualizado correctamente",

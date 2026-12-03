@@ -77,7 +77,8 @@ def verify_token(token: str):
 
         return {
             "id": usuario_id,
-            "correo": correo
+            "correo": correo,
+            "rol": rol
         }
 
     except JWTError:

@@ -27,7 +27,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:8080",
         "http://192.168.43.231:5173",
+        "http://localhost:8001",
         os.getenv("FRONTEND_URL", "")
     ],
     allow_credentials=True,

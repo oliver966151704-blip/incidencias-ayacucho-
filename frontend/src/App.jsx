@@ -1,82 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
   Marker,
   Popup,
   Circle,
+  ZoomControl,
   useMapEvents,
   useMap
 } from "react-leaflet";
 
 import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-
 import "./App.css";
 
-
-// Configuración de iconos de Leaflet
-delete L.Icon.Default.prototype._getIconUrl;
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl:
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl:
-    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
-});
-
-const crearIconoEstado = (estado) => {
-
-  let color = "#1976d2";
-
-  if (estado === "EN_PROCESO") {
-    color = "#f57c00";
-  }
-
-  if (estado === "RESUELTA") {
-    color = "#2e7d32";
-  }
-
-  return L.divIcon({
-    className: "marcador-estado",
-    html: `
-      <div
-        style="
-          width: 22px;
-          height: 22px;
-          background: ${color};
-          border: 3px solid white;
-          border-radius: 50%;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-        "
-      ></div>
-    `,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    popupAnchor: [0, -11]
-  });
-};
-
-const API_USUARIOS =
-  import.meta.env.VITE_API_USUARIOS || "http://localhost:8000";
-
-const API_INCIDENCIAS =
-  import.meta.env.VITE_API_INCIDENCIAS || "http://localhost:8001";
-
-  
+import Login from "./Login";
+import { Icono } from "./iconos";
+import { crearIconoEstado, iconoNuevaUbicacion } from "./marcadores";
+import {
+  API_USUARIOS,
+  API_INCIDENCIAS,
+  CENTRO_MAPA,
+  ESTADOS,
+  CATEGORIAS,
+  etiquetaCategoria,
+  etiquetaEstado
+} from "./constants";
 
 function SelectorUbicacion({ setUbicacion }) {
-
   useMapEvents({
     click(e) {
-
       setUbicacion({
         latitud: e.latlng.lat,
         longitud: e.latlng.lng
       });
-
     }
   });
 
@@ -87,7 +43,6 @@ function AjustarMapa({ panelAbierto }) {
   const mapa = useMap();
 
   useEffect(() => {
-
     const tiempos = [100, 350, 700];
 
     const temporizadores = tiempos.map((tiempo) =>
@@ -99,77 +54,117 @@ function AjustarMapa({ panelAbierto }) {
     return () => {
       temporizadores.forEach(clearTimeout);
     };
-
   }, [panelAbierto, mapa]);
 
   return null;
 }
 
-function App() {
+function EtiquetaEstado({ estado }) {
+  const datos = ESTADOS[estado];
 
-  
-
-  const [rol, setRol] = useState(
-    localStorage.getItem("rol") || ""
-  )
-
-  const [token, setToken] = useState(
-    localStorage.getItem("token")
+  return (
+    <span
+      className="etiqueta"
+      style={{
+        background: datos?.fondo,
+        color: datos?.texto
+      }}
+    >
+      {etiquetaEstado(estado)}
+    </span>
   );
+}
+
+function obtenerUrlFoto(fotoUrl) {
+  if (!fotoUrl) return "";
+  if (/^https?:\/\//i.test(fotoUrl)) return fotoUrl;
+  return `${API_INCIDENCIAS}${fotoUrl.startsWith("/") ? "" : "/"}${fotoUrl}`;
+}
+
+function TarjetaIncidencia({
+  incidencia,
+  esAdministrador,
+  onVerEnMapa,
+  onCambiarEstado
+}) {
+  const color = ESTADOS[incidencia.estado]?.color;
+
+  return (
+    <article className="tarjeta-incidencia">
+      <div className="tarjeta-cabecera">
+        <EtiquetaEstado estado={incidencia.estado} />
+        <span className="texto-suave">#{incidencia.id}</span>
+      </div>
+
+      <h4>{incidencia.titulo}</h4>
+
+      <p className="texto-suave">
+        {etiquetaCategoria(incidencia.categoria)}
+      </p>
+
+      {incidencia.descripcion && (
+        <p className="descripcion">{incidencia.descripcion}</p>
+      )}
+
+      {incidencia.foto_url && (
+        <img
+          src={obtenerUrlFoto(incidencia.foto_url)}
+          alt={`Evidencia de ${incidencia.titulo}`}
+          className="foto-incidencia"
+        />
+      )}
+
+      <div className="tarjeta-acciones">
+        <button
+          type="button"
+          className="boton boton-borde"
+          onClick={() => onVerEnMapa(incidencia)}
+          style={{ borderColor: color, color: "#0F1B2D" }}
+        >
+          <Icono nombre="pin" tamano={16} />
+          Ver en el mapa
+        </button>
+
+        {/* SELECT PARA CAMBIAR ESTADO (SOLO ADMINISTRADOR) */}
+        {esAdministrador && (
+          <select
+            className="campo campo-compacto"
+            aria-label={`Cambiar estado de la incidencia ${incidencia.id}`}
+            value={incidencia.estado}
+            onChange={(e) =>
+              onCambiarEstado(incidencia.id, e.target.value)
+            }
+          >
+            {Object.entries(ESTADOS).map(([codigo, datos]) => (
+              <option key={codigo} value={codigo}>
+                {datos.etiqueta}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function App() {
+  const mapaRef = useRef(null);
+
+  const [rol, setRol] = useState(localStorage.getItem("rol") || "");
+
+  const [token, setToken] = useState(localStorage.getItem("token"));
 
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
+  const [iniciando, setIniciando] = useState(false);
 
   const [incidencias, setIncidencias] = useState([]);
 
   const [filtroEstado, setFiltroEstado] = useState("TODOS");
   const [filtroCategoria, setFiltroCategoria] = useState("TODAS");
+  const [busqueda, setBusqueda] = useState("");
 
-  const totalIncidencias = incidencias.length;
-
-  const registradas = incidencias.filter(
-    (i) => i.estado === "REGISTRADA"
-  ).length;
-
-  const enProceso = incidencias.filter(
-    (i) => i.estado === "EN_PROCESO"
-  ).length;
-
-  const resueltas = incidencias.filter(
-    (i) => i.estado === "RESUELTA"
-  ).length;
-  
-  const categorias = {};
-
-  const categoriasDisponibles = [
-    ...new Set(
-      incidencias.map(
-        (incidencia) => incidencia.categoria
-      )
-    ) 
-  ];
-
-  const incidenciasFiltradas = incidencias.filter(
-    (incidencia) => {
-
-      const coincideEstado =
-        filtroEstado === "TODOS" ||
-        incidencia.estado === filtroEstado;
-
-      const coincideCategoria =
-        filtroCategoria === "TODAS" ||
-        incidencia.categoria === filtroCategoria;
-
-      return coincideEstado && coincideCategoria;
-    }
-  );
-
-  incidencias.forEach((incidencia) => {
-    const categoria = incidencia.categoria || "SIN CATEGORÍA";
-
-    categorias[categoria] =
-      (categorias[categoria] || 0) + 1;
-  });
+  const [pestana, setPestana] = useState("reportar");
 
   const [ubicacion, setUbicacion] = useState(null);
 
@@ -180,86 +175,127 @@ function App() {
   });
 
   const [foto, setFoto] = useState(null);
-
   const [vistaPrevia, setVistaPrevia] = useState(null);
 
   const [mensaje, setMensaje] = useState("");
 
   const [radio, setRadio] = useState(2000);
-
   const [incidenciasCercanas, setIncidenciasCercanas] = useState([]);
-
   const [buscandoCercanas, setBuscandoCercanas] = useState(false);
 
   const [panelAbierto, setPanelAbierto] = useState(true);
-  
+
+  // Estadísticas
+  const totalIncidencias = incidencias.length;
+
+  const contarPorEstado = (estado) =>
+    incidencias.filter((i) => i.estado === estado).length;
+
+  const registradas = contarPorEstado("REGISTRADA");
+  const enProceso = contarPorEstado("EN_PROCESO");
+  const resueltas = contarPorEstado("RESUELTA");
+
+  const categorias = {};
+
+  incidencias.forEach((incidencia) => {
+    const categoria = incidencia.categoria || "SIN CATEGORÍA";
+    categorias[categoria] = (categorias[categoria] || 0) + 1;
+  });
+
+  const maximoCategoria = Math.max(1, ...Object.values(categorias));
+
+  const categoriasDisponibles = [
+    ...new Set(incidencias.map((incidencia) => incidencia.categoria))
+  ];
+
+  const textoBusqueda = busqueda.trim().toLowerCase();
+
+  const incidenciasFiltradas = incidencias.filter((incidencia) => {
+    const coincideEstado =
+      filtroEstado === "TODOS" || incidencia.estado === filtroEstado;
+
+    const coincideCategoria =
+      filtroCategoria === "TODAS" ||
+      incidencia.categoria === filtroCategoria;
+
+    const coincideTexto =
+      !textoBusqueda ||
+      `${incidencia.titulo} ${incidencia.descripcion}`
+        .toLowerCase()
+        .includes(textoBusqueda);
+
+    return coincideEstado && coincideCategoria && coincideTexto;
+  });
 
   // Obtener incidencias
   const cargarIncidencias = () => {
-
     fetch(`${API_INCIDENCIAS}/incidencias`)
-      .then(response => response.json())
-      .then(data => {
-        setIncidencias(data.incidencias || []);
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Error HTTP ${response.status} al cargar incidencias`);
+        }
+        return response.json();
       })
-      .catch(error => {
-        console.error(
-          "Error al obtener incidencias:",
-          error
-        );
+      .then((data) => {
+        setIncidencias(Array.isArray(data) ? data : data.incidencias || []);
+      })
+      .catch((error) => {
+        console.error("Error al obtener incidencias:", error);
       });
-
   };
 
-
   useEffect(() => {
-
     cargarIncidencias();
-
   }, []);
 
+  // Los avisos desaparecen solos
+  useEffect(() => {
+    if (!mensaje) {
+      return undefined;
+    }
+
+    const temporizador = setTimeout(() => setMensaje(""), 7000);
+
+    return () => clearTimeout(temporizador);
+  }, [mensaje]);
+
+  const irA = (latitud, longitud, zoom = 16) => {
+    if (mapaRef.current) {
+      mapaRef.current.flyTo([latitud, longitud], zoom);
+    }
+  };
 
   // Login
   const iniciarSesion = async (e) => {
-
     e.preventDefault();
 
     setMensaje("Iniciando sesión...");
+    setIniciando(true);
 
     try {
-
       const datosLogin = new URLSearchParams();
 
       datosLogin.append("username", correo);
       datosLogin.append("password", password);
 
-      const response = await fetch(
-        `${API_USUARIOS}/login`,
-        {
-          method: "POST",
+      const response = await fetch(`${API_USUARIOS}/login`, {
+        method: "POST",
 
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded"
-          },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
 
-          body: datosLogin
-        }
-      );
+        body: datosLogin
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
+        let mensajeError = "Error al iniciar sesión";
 
-       let mensajeError = "Error al iniciar sesión";
-
-       if (Array.isArray(data.detail)) {
-
-          mensajeError = data.detail
-            .map(error => error.msg)
-            .join(", ");
-
+        if (Array.isArray(data.detail)) {
+          mensajeError = data.detail.map((error) => error.msg).join(", ");
         } else if (typeof data.detail === "string") {
-
           mensajeError = data.detail;
         }
 
@@ -268,40 +304,40 @@ function App() {
         return;
       }
 
-      localStorage.setItem(
-        "token",
-        data.access_token
-      );
+      localStorage.setItem("token", data.access_token);
 
       // Obtener el rol desde el JWT
-      const payload = JSON.parse(
-      atob(data.access_token.split(".")[1])
-      )
+      const segmentoPayload = data.access_token.split(".")[1];
+      if (!segmentoPayload) {
+        throw new Error("El servidor devolvió un token JWT inválido");
+      }
+      const payloadBase64 = segmentoPayload.replace(/-/g, "+").replace(/_/g, "/");
+      const payloadTexto = decodeURIComponent(
+        Array.from(atob(payloadBase64))
+          .map((caracter) => `%${caracter.charCodeAt(0).toString(16).padStart(2, "0")}`)
+          .join("")
+      );
+      const payload = JSON.parse(payloadTexto);
+      const rolUsuario = payload.rol || "CIUDADANO";
 
-      localStorage.setItem("rol", payload.rol)
+      localStorage.setItem("rol", rolUsuario);
 
-      setRol(payload.rol);
+      setRol(rolUsuario);
 
       setToken(data.access_token);
 
       setMensaje("Sesión iniciada correctamente");
-
     } catch (error) {
-
       console.error(error);
 
-      setMensaje(
-        "No se pudo conectar con el servidor"
-      );
-
+      setMensaje("No se pudo conectar con el servidor");
+    } finally {
+      setIniciando(false);
     }
-
   };
-
 
   // Logout
   const cerrarSesion = () => {
-
     localStorage.removeItem("token");
     localStorage.removeItem("rol");
 
@@ -311,20 +347,16 @@ function App() {
 
     setCorreo("");
     setPassword("");
-
   };
-
 
   // Cambiar campos
   const cambiarCampo = (e) => {
-
     setFormulario({
       ...formulario,
       [e.target.name]: e.target.value
     });
-
   };
-  
+
   // Seleccionar foto
   const seleccionarFoto = (e) => {
     const archivo = e.target.files[0];
@@ -343,18 +375,53 @@ function App() {
       return;
     }
 
+    if (vistaPrevia) URL.revokeObjectURL(vistaPrevia);
     setFoto(archivo);
     setVistaPrevia(URL.createObjectURL(archivo));
     setMensaje("");
   };
 
+  const quitarFoto = () => {
+    if (vistaPrevia) URL.revokeObjectURL(vistaPrevia);
+    setFoto(null);
+    setVistaPrevia(null);
+  };
+
+  useEffect(() => () => {
+    if (vistaPrevia) URL.revokeObjectURL(vistaPrevia);
+  }, [vistaPrevia]);
+
+  // Usar la ubicación del dispositivo
+  const usarMiUbicacion = () => {
+    if (!navigator.geolocation) {
+      setMensaje("Tu navegador no permite obtener la ubicación");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (posicion) => {
+        const { latitude, longitude } = posicion.coords;
+
+        setUbicacion({ latitud: latitude, longitud: longitude });
+        irA(latitude, longitude);
+      },
+      () => {
+        setMensaje("No se pudo obtener tu ubicación");
+      }
+    );
+  };
+
   // Registrar incidencia
   const registrarIncidencia = async (e) => {
-
     e.preventDefault();
 
-    if (!ubicacion) {
+    if (!formulario.categoria) {
+      setMensaje("Selecciona una categoría");
 
+      return;
+    }
+
+    if (!ubicacion) {
       setMensaje(
         "Primero haz clic en el mapa para seleccionar la ubicación"
       );
@@ -363,15 +430,11 @@ function App() {
     }
 
     if (!foto) {
-      setMensaje(
-        "Debes tomar o seleccionar una fotografía del problema"
-      );
+      setMensaje("Debes tomar o seleccionar una fotografía del problema");
       return;
     }
 
-
     try {
-
       const datos = new FormData();
 
       datos.append("titulo", formulario.titulo);
@@ -381,44 +444,32 @@ function App() {
       datos.append("longitud", ubicacion.longitud);
       datos.append("foto", foto);
 
-      const response = await fetch(
-        `${API_INCIDENCIAS}/incidencias`,
-        {
-          method: "POST",
+      const response = await fetch(`${API_INCIDENCIAS}/incidencias`, {
+        method: "POST",
 
-          headers: {
-            
-            "Authorization": `Bearer ${token}`
-          },
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
 
-          body: datos
-        }
-      );
+        body: datos
+      });
 
       const data = await response.json();
-      
+
       if (!response.ok) {
         if (response.status === 401) {
-          
           cerrarSesion();
-          setMensaje(
-            "La sesión expiró. Inicia sesión nuevamente."
-          );
+          setMensaje("La sesión expiró. Inicia sesión nuevamente.");
 
           return;
         }
 
-        setMensaje(
-          data.detail ||
-          "No se pudo registrar la incidencia"
-        );
+        setMensaje(data.detail || "No se pudo registrar la incidencia");
 
         return;
       }
-      
-      setMensaje(
-        "Incidencia registrada correctamente"
-      );
+
+      setMensaje("Incidencia registrada correctamente");
 
       setFormulario({
         titulo: "",
@@ -429,22 +480,14 @@ function App() {
       setFoto(null);
       setVistaPrevia(null);
       setUbicacion(null);
-      
+
       cargarIncidencias();
-
     } catch (error) {
-
       console.error(error);
 
-      setMensaje(
-        "Error de conexión con el servidor"
-      );
-      
-    } 
+      setMensaje("Error de conexión con el servidor");
+    }
   };
-
-
-     
 
   // Cambiar estado de incidencia
   const cambiarEstado = async (id, nuevoEstado) => {
@@ -455,7 +498,7 @@ function App() {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({
             estado: nuevoEstado
@@ -466,35 +509,24 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        setMensaje(
-          data.detail || "No se pudo actualizar el estado"
-        );
+        setMensaje(data.detail || "No se pudo actualizar el estado");
         return;
       }
 
-      setMensaje(
-        `Incidencia #${id} actualizada a ${nuevoEstado}`
-      );
+      setMensaje(`Incidencia #${id} actualizada a ${nuevoEstado}`);
 
       cargarIncidencias();
-
     } catch (error) {
       console.error(error);
 
-      setMensaje(
-        "Error de conexión con el servidor"
-      );
+      setMensaje("Error de conexión con el servidor");
     }
   };
 
-  // buscar incidencias cercanas
+  // Buscar incidencias cercanas
   const buscarIncidenciasCercanas = async () => {
-
-   if (!ubicacion) {
-
-     setMensaje(
-       "Primero selecciona una ubicación en el mapa"
-      );
+    if (!ubicacion) {
+      setMensaje("Primero selecciona una ubicación en el mapa");
 
       return;
     }
@@ -502,721 +534,607 @@ function App() {
     setBuscandoCercanas(true);
 
     try {
-
       const url =
-       `${API_INCIDENCIAS}/incidencias/cercanas` +
-       `?latitud=${ubicacion.latitud}` +
-       `&longitud=${ubicacion.longitud}` +
-       `&radio_metros=${radio}`;
+        `${API_INCIDENCIAS}/incidencias/cercanas` +
+        `?latitud=${ubicacion.latitud}` +
+        `&longitud=${ubicacion.longitud}` +
+        `&radio_metros=${radio}`;
 
       const response = await fetch(url);
 
       const data = await response.json();
 
       if (!response.ok) {
-
-       setMensaje(
-         data.detail ||
-         "No se pudieron obtener las incidencias cercanas"
+        setMensaje(
+          data.detail || "No se pudieron obtener las incidencias cercanas"
         );
 
         return;
       }
 
-      setIncidenciasCercanas(
-       data.incidencias || []
-      );
+      setIncidenciasCercanas(data.incidencias || []);
 
-      setMensaje(
-       `Se encontraron ${data.total} incidencias cercanas`
-      );
-
+      setMensaje(`Se encontraron ${data.total} incidencias cercanas`);
     } catch (error) {
-
       console.error(error);
 
-      setMensaje(
-       "Error al buscar incidencias cercanas"
-      );
-
+      setMensaje("Error al buscar incidencias cercanas");
     } finally {
-
-     setBuscandoCercanas(false);
-
+      setBuscandoCercanas(false);
     }
+  };
+
+  const verEnMapa = (incidencia) => {
+    const latitud = Number(incidencia.latitud);
+    const longitud = Number(incidencia.longitud);
+    if (Number.isFinite(latitud) && Number.isFinite(longitud)) {
+      irA(latitud, longitud);
+    } else {
+      setMensaje("Esta incidencia no tiene coordenadas válidas.");
+    }
+  };
+
+  const filtrarPorEstado = (estado) => {
+    setFiltroEstado(estado);
+    setPestana("incidencias");
+    setPanelAbierto(true);
   };
 
   // Pantalla de login
   if (!token) {
-
     return (
-
-      <div className="login-container">
-
-        <div className="login-card">
-
-          <h1>
-            Incidencias Ciudadanas
-          </h1>
-
-          <p>
-            Sistema geolocalizado - Ayacucho
-          </p>
-
-
-          <form onSubmit={iniciarSesion}>
-
-            <label>
-              Correo
-            </label>
-
-            <input
-              type="email"
-              value={correo}
-              onChange={(e) =>
-                setCorreo(e.target.value)
-              }
-              placeholder="correo@example.com"
-              required
-            />
-
-
-            <label>
-              Contraseña
-            </label>
-
-            <input
-              type="password"
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              placeholder="Contraseña"
-              required
-            />
-
-
-            <button type="submit">
-              Iniciar sesión
-            </button>
-
-          </form>
-
-
-          {mensaje && (
-            <p className="mensaje">
-              {mensaje}
-            </p>
-          )}
-
-        </div>
-
-      </div>
-
+      <Login
+        correo={correo}
+        setCorreo={setCorreo}
+        password={password}
+        setPassword={setPassword}
+        mensaje={mensaje}
+        cargando={iniciando}
+        onSubmit={iniciarSesion}
+      />
     );
-
   }
 
+  const resumen = [
+    { codigo: "TODOS", etiqueta: "Total", valor: totalIncidencias },
+    { codigo: "REGISTRADA", etiqueta: "Registradas", valor: registradas },
+    { codigo: "EN_PROCESO", etiqueta: "En proceso", valor: enProceso },
+    { codigo: "RESUELTA", etiqueta: "Resueltas", valor: resueltas }
+  ];
 
   // Aplicación principal
   return (
-
     <div className="app">
+      <header className="encabezado">
+        <div className="marca">
+          <div className="logo">
+            <Icono nombre="pin" tamano={20} />
+          </div>
 
-      <header className="header">
-
-        <div>
-
-          <h1>
-            Sistema de Incidencias Ciudadanas
-          </h1>
-
-          <p>
-            Gestión geolocalizada de incidencias - Ayacucho
-          </p>
-
+          <div>
+            <div className="marca-titulo">Incidencias Ayacucho</div>
+            <div className="marca-sub">
+              Gestión geolocalizada de incidencias ciudadanas
+            </div>
+          </div>
         </div>
 
+        <div className="buscador">
+          <Icono nombre="buscar" tamano={18} />
+          <input
+            className="campo"
+            type="search"
+            aria-label="Buscar incidencia"
+            placeholder="Buscar por título o descripción"
+            value={busqueda}
+            onChange={(e) => {
+              setBusqueda(e.target.value);
+              setPestana("incidencias");
+            }}
+          />
+        </div>
 
-        <button
-          className="logout"
-          onClick={cerrarSesion}
-        >
-          Cerrar sesión
-        </button>
+        <div className="encabezado-acciones">
+          <span className="chip-sesion">
+            <span className="punto-sesion" />
+            {rol === "ADMINISTRADOR" ? "Administrador" : "Sesión iniciada"}
+          </span>
 
+          <button
+            type="button"
+            className="boton boton-borde"
+            onClick={cerrarSesion}
+          >
+            <Icono nombre="salir" tamano={18} />
+            Cerrar sesión
+          </button>
+        </div>
       </header>
-      
+
       <main
         className={`contenido ${
-          panelAbierto 
-            ? "panel-abierto" 
-            : "panel-cerrado"
+          panelAbierto ? "panel-abierto" : "panel-cerrado"
         }`}
       >
-
-
-        <aside className="panel">
-
-
-          <h2>
-            Registrar incidencia
-          </h2>
-
-
-          <form onSubmit={registrarIncidencia}>
-
-
-            <label>
-              Título
-            </label>
-
-            <input
-              name="titulo"
-              value={formulario.titulo}
-              onChange={cambiarCampo}
-              placeholder="Ej. Poste dañado"
-              required
-            />
-
-
-            <label>
-              Descripción
-            </label>
-
-            <textarea
-              name="descripcion"
-              value={formulario.descripcion}
-              onChange={cambiarCampo}
-              placeholder="Describe la incidencia"
-              autoComplete="off"
-              required
-            />
-
-
-            <label>
-              Categoría
-            </label>
-
-            <select
-              name="categoria"
-              value={formulario.categoria}
-              onChange={cambiarCampo}
-              required
-            >
-
-              <option value="">
-                Seleccionar
-              </option>
-
-              <option value="TRANSITO">
-                Tránsito
-              </option>
-
-              <option value="PISTA">
-                Pista
-              </option>
-
-              <option value="SEGURIDAD">
-                Seguridad
-              </option>
-
-              <option value="ALUMBRADO">
-                Alumbrado público
-              </option>
-
-              <option value="LIMPIEZA">
-                Limpieza
-              </option>
-
-              <option value="POSTE">
-                Poste
-              </option>
-
-              <option value="OTROS">
-                Otros
-              </option>
-
-            </select>
-
-            <div className="evidencia-foto">
-
-              <label>
-               📷 Evidencia fotográfica
-              </label>
-
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={seleccionarFoto}
-              />
-
-              {vistaPrevia && (
-                <div className="vista-previa-foto">
-                  <p>Vista previa:</p>
-
-                  <img
-                    src={vistaPrevia}
-                    alt="Vista previa de la incidencia"
-                  />
-                </div>
-             )}
-
-            </div>
-
-
-            <div className="ubicacion">
-
-              <strong>
-                Ubicación seleccionada
-              </strong>
-
-              {ubicacion ? (
-
-                <>
-                  <span>
-                    Latitud: {ubicacion.latitud.toFixed(6)}
-                  </span>
-
-                  <span>
-                    Longitud: {ubicacion.longitud.toFixed(6)}
-                  </span>
-                </>
-
-              ) : (
-
-                <span>
-                  Haz clic en el mapa
-                </span>
-
-              )}
-
-            </div>
-
-            <div className="cercanas">
-
-              <h3>
-                Buscar incidencias cercanas
-              </h3>
-
-              <label>
-                Radio en metros
-              </label>
-
-              <input
-                type="number"
-                min="100"
-                max="10000"
-                value={radio}
-                onChange={(e) =>
-                  setRadio(Number(e.target.value))
-                }
-              />
-
-              <button
-                type="button"
-                onClick={buscarIncidenciasCercanas}
-                disabled={buscandoCercanas}
-              >
-                {buscandoCercanas
-                  ? "Buscando..."
-                  : "Buscar cercanas"}
-              </button>
-
-            </div>
-
-
+        <aside className="panel" aria-label="Panel de incidencias">
+          <div className="pestanas" role="tablist" aria-label="Secciones">
             <button
-              className="registrar"
-              type="submit"
+              type="button"
+              role="tab"
+              aria-selected={pestana === "reportar"}
+              className={pestana === "reportar" ? "activa" : ""}
+              onClick={() => setPestana("reportar")}
             >
-              Registrar incidencia
+              Reportar
             </button>
 
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pestana === "cercanas"}
+              className={pestana === "cercanas" ? "activa" : ""}
+              onClick={() => setPestana("cercanas")}
+            >
+              Cercanas
+            </button>
 
-          </form>
-
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pestana === "incidencias"}
+              className={pestana === "incidencias" ? "activa" : ""}
+              onClick={() => setPestana("incidencias")}
+            >
+              Incidencias
+              <span className="contador">{incidencias.length}</span>
+            </button>
+          </div>
 
           {mensaje && (
-
-            <div className="mensaje">
-              {mensaje}
+            <div className="aviso" role="status">
+              <span>{mensaje}</span>
+              <button
+                type="button"
+                aria-label="Cerrar aviso"
+                onClick={() => setMensaje("")}
+              >
+                <Icono nombre="cerrar" tamano={16} />
+              </button>
             </div>
-
           )}
 
-
-          <hr />
-
-          {/* PANEL DE ESTADÍSTICAS */}
-          <div className="panel-estadisticas">
-
-            <h2>Resumen de incidencias</h2>
-
-            <div className="estadisticas-grid">
-
-              <div className="estadistica">
-                <strong>{totalIncidencias}</strong>
-                <span>Total</span>
+          {/* ---------- REPORTAR ---------- */}
+          {pestana === "reportar" && (
+            <form className="seccion" onSubmit={registrarIncidencia}>
+              <div>
+                <h2>Reportar una incidencia</h2>
+                <p className="texto-suave">
+                  Marca el lugar en el mapa y cuéntanos qué ocurre.
+                </p>
               </div>
 
-              <div className="estadistica">
-                <strong>{registradas}</strong>
-                <span>Registradas</span>
-              </div>
-
-              <div className="estadistica">
-                <strong>{enProceso}</strong>
-                <span>En proceso</span>
-              </div>
-
-              <div className="estadistica">
-                <strong>{resueltas}</strong>
-                <span>Resueltas</span>
-              </div>
-
-            </div>
-
-          </div>
-          
-          {/* PANEL DE CATEGORÍAS */}
-          <div className="panel-categorias">
-
-            <h3>Incidencias por categoría</h3>
-
-            {Object.entries(categorias).map(
-              ([categoria, cantidad]) => (
-                <div
-                  className="fila-categoria"
-                  key={categoria}
-                >
-                  <span>{categoria}</span>
-                  <strong>{cantidad}</strong>
-                </div>
-              )
-            )}
-
-          </div>
-
-          <div className="panel-filtros">
-
-            <h3>
-              Filtrar incidencias
-            </h3>
-
-            <label>
-             Estado
-            </label>
-
-            <select
-              value={filtroEstado}
-              onChange={(e) =>
-                setFiltroEstado(e.target.value)
-              }
-            >
-              <option value="TODOS">
-                Todos
-              </option>
-
-              <option value="REGISTRADA">
-                Registradas
-              </option>
-
-              <option value="EN_PROCESO">
-                En proceso
-              </option>
-
-              <option value="RESUELTA">
-                Resueltas
-              </option>
-            </select>
-
-
-            <label>
-              Categoría
-            </label>
-
-            <select
-              value={filtroCategoria}
-              onChange={(e) =>
-               setFiltroCategoria(e.target.value)
-              }
-            >
-              <option value="TODAS">
-               Todas
-              </option>
-
-              {categoriasDisponibles.map(
-                (categoria) => (
-                  <option
-                   key={categoria}
-                   value={categoria}
-                  >
-                   {categoria}
-                  </option>
-                )
-              )}
-
-            </select>
-
-          </div>
-
-          {/* LISTADO DE INCIDENCIAS */}
-          <h2>
-            Incidencias registradas
-          </h2>
-
-          <p>
-            Mostrando: {incidenciasFiltradas.length} de {incidencias.length}
-          </p>
-
-
-         {incidenciasFiltradas.map((incidencia) => (
-
-           <div
-             className="incidencia"
-             key={incidencia.id}
-            >
-
-             <strong>
-               {incidencia.id} - {incidencia.titulo}
-             </strong>
-
-             <span>
-               Categoría: {incidencia.categoria}
-             </span>
-
-             <span>
-               Estado actual: <strong>{incidencia.estado}</strong>
-             </span>
-
-             {incidencia.foto_url && (
-               <img
-                 src={`${API_INCIDENCIAS}${incidencia.foto_url}`}
-                 alt={`Evidencia de ${incidencia.titulo}`}
-                 className="foto-incidencia"
+              <div className="grupo">
+                <label htmlFor="titulo">Título</label>
+                <input
+                  id="titulo"
+                  className="campo"
+                  name="titulo"
+                  value={formulario.titulo}
+                  onChange={cambiarCampo}
+                  placeholder="Ej. Poste de alumbrado dañado"
+                  required
                 />
-             )}
+              </div>
 
+              <div className="grupo">
+                <label htmlFor="descripcion">Descripción</label>
+                <textarea
+                  id="descripcion"
+                  className="campo"
+                  name="descripcion"
+                  rows={3}
+                  value={formulario.descripcion}
+                  onChange={cambiarCampo}
+                  placeholder="Describe qué ocurre y desde cuándo"
+                  autoComplete="off"
+                  required
+                />
+              </div>
 
-             {/* SELECT PARA CAMBIAR ESTADO(SOLO ADMINISTRADOR) */}
-             {rol === "ADMINISTRADOR" && (
+              <div className="grupo">
+                <span className="etiqueta-campo">Categoría</span>
 
-               <select
-                 value={incidencia.estado}
-                 onChange={(e) =>
-                   cambiarEstado(
-                     incidencia.id,
-                     e.target.value
-                    )
-                  }
-                >
-                  <option value="REGISTRADA">
-                    REGISTRADA
-                  </option>
+                <div className="chips">
+                  {Object.entries(CATEGORIAS).map(([codigo, nombre]) => (
+                    <button
+                      key={codigo}
+                      type="button"
+                      className={`chip ${
+                        formulario.categoria === codigo ? "chip-activo" : ""
+                      }`}
+                      aria-pressed={formulario.categoria === codigo}
+                      onClick={() =>
+                        setFormulario({ ...formulario, categoria: codigo })
+                      }
+                    >
+                      {nombre}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                  <option value="EN_PROCESO">
-                    EN_PROCESO
-                  </option>
+              <div className="grupo">
+                <span className="etiqueta-campo">Evidencia fotográfica</span>
 
-                  <option value="RESUELTA">
-                    RESUELTA
-                  </option>
-                </select>
-              )}
-            </div>
+                {vistaPrevia ? (
+                  <div className="vista-previa-foto">
+                    <img
+                      src={vistaPrevia}
+                      alt="Vista previa de la incidencia"
+                    />
+                    <button
+                      type="button"
+                      className="boton boton-borde"
+                      onClick={quitarFoto}
+                    >
+                      Quitar foto
+                    </button>
+                  </div>
+                ) : (
+                  <label className="zona-foto" htmlFor="foto">
+                    <span className="zona-foto-icono">
+                      <Icono nombre="camara" tamano={22} />
+                    </span>
+                    <span>
+                      <strong>Tomar o subir una foto</strong>
+                      <small>Imagen JPG o PNG, hasta 5 MB</small>
+                    </span>
+                  </label>
+                )}
 
-          ))}
-          
-          {/* NUEVO: RESULTADOS CERCANOS */}
+                <input
+                  id="foto"
+                  className="oculto-accesible"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={seleccionarFoto}
+                />
+              </div>
 
-          {incidenciasCercanas.length > 0 && (
-          
-            <div className="resultados-cercanos">
+              <div className="tarjeta-ubicacion">
+                <span className="tarjeta-ubicacion-icono">
+                  <Icono nombre="pin" tamano={24} />
+                </span>
 
-              <h3> 
-                Incidencias cercanas
-              </h3>
+                <div className="tarjeta-ubicacion-texto">
+                  <strong>Ubicación seleccionada</strong>
 
-              {incidenciasCercanas.map((incidencia) => (
-
-                <div
-                  className="incidencia cercana"
-                  key={incidencia.id}
-                >
-
-                  <strong>
-                    {incidencia.titulo}
-                  </strong>
-
-                  <span>
-                    Categoría: {incidencia.categoria}
-                  </span>
-
-                  <span>
-                    Estado: {incidencia.estado}
-                  </span>
-
-                  <span>
-                    Distancia:{" "}
-                    {incidencia.distancia_metros} m
-                  </span>
-
+                  {ubicacion ? (
+                    <>
+                      <span>Latitud: {ubicacion.latitud.toFixed(6)}</span>
+                      <span>Longitud: {ubicacion.longitud.toFixed(6)}</span>
+                    </>
+                  ) : (
+                    <span>Haz clic en el mapa</span>
+                  )}
                 </div>
 
-              ))}
+                <button
+                  type="button"
+                  className="boton boton-borde boton-compacto"
+                  onClick={usarMiUbicacion}
+                >
+                  <Icono nombre="ubicacion" tamano={16} />
+                  Mi ubicación
+                </button>
+              </div>
 
-            </div>
-
+              <button
+                type="submit"
+                className="boton boton-primario boton-grande"
+              >
+                <Icono nombre="mas" tamano={20} />
+                Registrar incidencia
+              </button>
+            </form>
           )}
 
+          {/* ---------- CERCANAS ---------- */}
+          {pestana === "cercanas" && (
+            <div className="seccion">
+              <div>
+                <h2>Incidencias cercanas</h2>
+                <p className="texto-suave">
+                  Selecciona un punto en el mapa y elige el radio de
+                  búsqueda.
+                </p>
+              </div>
+
+              <div className="tarjeta-radio">
+                <div className="radio-fila">
+                  <label htmlFor="radio">Radio de búsqueda</label>
+                  <strong>{radio} m</strong>
+                </div>
+
+                <input
+                  id="radio"
+                  type="range"
+                  min="100"
+                  max="10000"
+                  step="100"
+                  value={radio}
+                  onChange={(e) => setRadio(Number(e.target.value))}
+                />
+
+                <button
+                  type="button"
+                  className="boton boton-primario"
+                  onClick={buscarIncidenciasCercanas}
+                  disabled={buscandoCercanas}
+                >
+                  <Icono nombre="radar" tamano={18} />
+                  {buscandoCercanas ? "Buscando..." : "Buscar cercanas"}
+                </button>
+
+                {!ubicacion && (
+                  <p className="texto-suave">
+                    Aún no has marcado un punto en el mapa.
+                  </p>
+                )}
+              </div>
+
+              {incidenciasCercanas.length > 0 && (
+                <div className="lista">
+                  {incidenciasCercanas.map((incidencia) => (
+                    <button
+                      type="button"
+                      className="fila-cercana"
+                      key={incidencia.id}
+                      onClick={() => verEnMapa(incidencia)}
+                    >
+                      <span
+                        className="punto-estado"
+                        style={{
+                          background: ESTADOS[incidencia.estado]?.color
+                        }}
+                      />
+                      <span className="fila-cercana-texto">
+                        <strong>{incidencia.titulo}</strong>
+                        <small>
+                          {etiquetaCategoria(incidencia.categoria)} ·{" "}
+                          {etiquetaEstado(incidencia.estado)}
+                        </small>
+                      </span>
+                      <span className="distancia">
+                        {incidencia.distancia_metros} m
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ---------- INCIDENCIAS ---------- */}
+          {pestana === "incidencias" && (
+            <div className="seccion">
+              <div>
+                <h2>Incidencias registradas</h2>
+                <p className="texto-suave">
+                  Mostrando {incidenciasFiltradas.length} de{" "}
+                  {incidencias.length}
+                </p>
+              </div>
+
+              <div className="chips">
+                {resumen.map((item) => (
+                  <button
+                    key={item.codigo}
+                    type="button"
+                    className={`chip ${
+                      filtroEstado === item.codigo ? "chip-activo" : ""
+                    }`}
+                    aria-pressed={filtroEstado === item.codigo}
+                    onClick={() => setFiltroEstado(item.codigo)}
+                  >
+                    {item.etiqueta} {item.valor}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grupo">
+                <label htmlFor="filtro-categoria">Categoría</label>
+                <select
+                  id="filtro-categoria"
+                  className="campo"
+                  value={filtroCategoria}
+                  onChange={(e) => setFiltroCategoria(e.target.value)}
+                >
+                  <option value="TODAS">Todas</option>
+
+                  {categoriasDisponibles.map((categoria) => (
+                    <option key={categoria} value={categoria}>
+                      {etiquetaCategoria(categoria)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="tarjeta-barras">
+                <h3>Por categoría</h3>
+
+                {Object.entries(categorias).map(([categoria, cantidad]) => (
+                  <div className="barra-fila" key={categoria}>
+                    <div className="barra-texto">
+                      <span>{etiquetaCategoria(categoria)}</span>
+                      <strong>{cantidad}</strong>
+                    </div>
+                    <div className="barra-fondo">
+                      <div
+                        className="barra-relleno"
+                        style={{
+                          width: `${(cantidad / maximoCategoria) * 100}%`
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="lista">
+                {incidenciasFiltradas.length === 0 && (
+                  <p className="vacio">
+                    No hay incidencias con estos filtros.
+                  </p>
+                )}
+
+                {incidenciasFiltradas.map((incidencia) => (
+                  <TarjetaIncidencia
+                    key={incidencia.id}
+                    incidencia={incidencia}
+                    esAdministrador={rol === "ADMINISTRADOR"}
+                    onVerEnMapa={verEnMapa}
+                    onCambiarEstado={cambiarEstado}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </aside>
 
-        <button
-          type="button"
-          className="boton-panel"
-          onClick={() => 
-            setPanelAbierto(!panelAbierto)
-          }
-          aria-label={
-            panelAbierto
-              ? "Ocultar panel"
-              : "Mostrar panel"
-          }
-        >
-          {panelAbierto ? "‹" : "›"}
-        </button>
+        <section className="mapa" aria-label="Mapa de incidencias">
+          <button
+            type="button"
+            className="boton-panel"
+            onClick={() => setPanelAbierto(!panelAbierto)}
+            aria-label={panelAbierto ? "Ocultar panel" : "Mostrar panel"}
+          >
+            <Icono
+              nombre={panelAbierto ? "izquierda" : "derecha"}
+              tamano={22}
+            />
+          </button>
 
+          <div className="mapa-resumen">
+            {resumen.map((item) => (
+              <button
+                key={item.codigo}
+                type="button"
+                className="mapa-kpi"
+                onClick={() => filtrarPorEstado(item.codigo)}
+              >
+                <strong
+                  style={{
+                    color:
+                      item.codigo === "TODOS"
+                        ? undefined
+                        : ESTADOS[item.codigo].texto
+                  }}
+                >
+                  {item.valor}
+                </strong>
+                <span>{item.etiqueta}</span>
+              </button>
+            ))}
+          </div>
 
-        <section className="mapa">
+          <div className="leyenda">
+            {Object.entries(ESTADOS).map(([codigo, datos]) => (
+              <span key={codigo}>
+                <i style={{ background: datos.color }} />
+                {datos.etiqueta}
+              </span>
+            ))}
+          </div>
 
           <MapContainer
-            center={[-13.1631, -74.2236]}
+            ref={mapaRef}
+            center={CENTRO_MAPA}
             zoom={14}
+            zoomControl={false}
             style={{
               height: "100%",
               width: "100%"
             }}
           >
+            <ZoomControl position="topright" />
 
-            <AjustarMapa
-              panelAbierto={panelAbierto}
-            />
+            <AjustarMapa panelAbierto={panelAbierto} />
 
             <TileLayer
               attribution="&copy; OpenStreetMap contributors"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <SelectorUbicacion
-              setUbicacion={setUbicacion}
-            />
-
+            <SelectorUbicacion setUbicacion={setUbicacion} />
 
             {ubicacion && (
               <>
-
                 <Marker
-                  position={[
-                    ubicacion.latitud,
-                    ubicacion.longitud
-                  ]}
+                  position={[ubicacion.latitud, ubicacion.longitud]}
+                  icon={iconoNuevaUbicacion}
                 >
-                  <Popup>
-                  Nueva ubicación seleccionada
-                  </Popup>
+                  <Popup>Nueva ubicación seleccionada</Popup>
                 </Marker>
 
                 <Circle
-                  center={[
-                    ubicacion.latitud,
-                    ubicacion.longitud
-                  ]}
-                  
+                  center={[ubicacion.latitud, ubicacion.longitud]}
                   radius={radio}
                   pathOptions={{
-                    color: "#1976d2",
-                    fillColor: "#1976d2",
-                    fillOpacity: 0.15,
-                    weight: 3
+                    color: "#1769E0",
+                    fillColor: "#1769E0",
+                    fillOpacity: 0.1,
+                    weight: 2,
+                    dashArray: "6 6"
                   }}
                 />
               </>
             )}
-            
+
             {incidenciasFiltradas
-              .filter(
-                incidencia =>
-                  incidencia.latitud !== 0 &&
-                  incidencia.longitud !== 0
+              .filter((incidencia) =>
+                Number.isFinite(Number(incidencia.latitud)) &&
+                Number.isFinite(Number(incidencia.longitud)) &&
+                incidencia.latitud !== null && incidencia.longitud !== null &&
+                incidencia.latitud !== "" && incidencia.longitud !== ""
               )
               .map((incidencia) => (
-
-           
                 <Marker
                   key={incidencia.id}
-                  position={[
-                    incidencia.latitud,
-                    incidencia.longitud
-                  ]}
+                  position={[Number(incidencia.latitud), Number(incidencia.longitud)]}
                   icon={crearIconoEstado(incidencia.estado)}
                 >
-
                   <Popup>
+                    <div className="popup-incidencia">
+                      <div className="popup-cabecera">
+                        <EtiquetaEstado estado={incidencia.estado} />
+                        <span>#{incidencia.id}</span>
+                      </div>
 
-                    <h3>
-                      #{incidencia.id} - {incidencia.titulo}
-                    </h3>
+                      <h3>{incidencia.titulo}</h3>
 
-                    <p>
-                      {incidencia.descripcion}
-                    </p>
+                      <p>{incidencia.descripcion}</p>
 
-                    <p>
-                      <strong>
-                        Categoría:
-                      </strong>{" "}
-                      {incidencia.categoria}
-                    </p>
+                      <dl>
+                        <dt>Categoría</dt>
+                        <dd>{etiquetaCategoria(incidencia.categoria)}</dd>
 
-                    <p>
-                      <strong>
-                        Estado:
-                      </strong>{" "}
-                      {incidencia.estado}
-                    </p>
-
-                    <p>
-                      <strong>
-                        Coordenadas:
-                      </strong>
-                      <br />
-
-                      {incidencia.latitud.toFixed(6)},
-                      {" "}
-                      {incidencia.longitud}
-
-                    </p>
-
+                        <dt>Coordenadas</dt>
+                        <dd>
+                          {Number(incidencia.latitud).toFixed(6)},{" "}
+                          {Number(incidencia.longitud).toFixed(6)}
+                        </dd>
+                      </dl>
+                    </div>
                   </Popup>
-
                 </Marker>
-
               ))}
-
-
           </MapContainer>
-
         </section>
-
-
       </main>
-
     </div>
-
   );
-
 }
 
 export default App;
