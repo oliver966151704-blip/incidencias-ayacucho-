@@ -1,0 +1,3 @@
+Evidencias de pruebas de rendimiento y validacion de Incidencias Ciudadanas.
+
+Las capturas se conservaron en formato WEBP y se numeraron segun su fecha/hora original. Revisar y seleccionar las mas claras antes de incorporarlas al informe.
