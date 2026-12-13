@@ -1,0 +1,407 @@
+
+.zonas-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 22px;
+  color: #1e293b;
+}
+
+.zonas-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.zonas-etiqueta {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.zonas-encabezado h1 {
+  margin: 7px 0;
+  font-size: 27px;
+}
+
+.zonas-encabezado p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.zonas-btn-actualizar,
+.zonas-btn-guardar {
+  border: none;
+  border-radius: 9px;
+  background: #2563eb;
+  color: white;
+  padding: 11px 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.zonas-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.zona-estadistica {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zona-estadistica span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.zona-estadistica strong {
+  font-size: 27px;
+  color: #1e40af;
+}
+
+.zonas-contenido {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.zonas-panel-formulario,
+.zonas-panel-mapa,
+.zonas-listado {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  padding: 18px;
+  min-width: 0;
+}
+
+.zonas-panel-formulario h2,
+.zonas-panel-mapa h2,
+.zonas-listado h2 {
+  margin: 0 0 17px;
+  font-size: 17px;
+}
+
+.zonas-selector-modo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 5px;
+  background: #f1f5f9;
+  border-radius: 9px;
+  margin-bottom: 20px;
+}
+
+.zonas-selector-modo button {
+  border: none;
+  padding: 10px 5px;
+  border-radius: 7px;
+  cursor: pointer;
+  background: transparent;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.zonas-selector-modo button.activo {
+  background: white;
+  color: #1d4ed8;
+  box-shadow: 0 1px 4px #00000012;
+}
+
+.zonas-panel-formulario form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zonas-panel-formulario label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 5px;
+}
+
+.zonas-panel-formulario input:not([type="color"]),
+.zonas-panel-formulario textarea,
+.zonas-panel-formulario select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: white;
+}
+
+.zonas-panel-formulario input[type="color"] {
+  width: 65px;
+  height: 38px;
+  border: none;
+  cursor: pointer;
+}
+
+.zonas-instruccion {
+  background: #eff6ff;
+  border-radius: 9px;
+  padding: 13px;
+  margin-top: 8px;
+}
+
+.zonas-instruccion strong {
+  font-size: 13px;
+  color: #1e40af;
+}
+
+.zonas-instruccion p,
+.zonas-instruccion span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.zonas-btn-guardar,
+.zonas-btn-limpiar {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.zonas-btn-limpiar {
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #475569;
+}
+
+.zonas-btn-guardar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.zonas-mensaje {
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.zonas-mensaje.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.zonas-mensaje.exito {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.zonas-panel-mapa {
+  display: flex;
+  flex-direction: column;
+}
+
+.zonas-mapa-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.zonas-mapa-titulo span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.zonas-mapa {
+  width: 100%;
+  height: 520px;
+  min-height: 400px;
+  border-radius: 10px;
+  z-index: 1;
+}
+
+.zonas-nota-mapa {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+
+.zonas-listado {
+  overflow: hidden;
+}
+
+.zonas-vacio {
+  color: #64748b;
+  font-size: 13px;
+  padding: 15px 0;
+}
+
+.zonas-tabla-contenedor {
+  overflow-x: auto;
+}
+
+.zonas-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.zonas-tabla th,
+.zonas-tabla td {
+  padding: 13px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.zonas-tabla th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+.zonas-color {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 9px;
+}
+
+.zonas-estado {
+  background: #dcfce7;
+  color: #166534;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 1000px) {
+  .zonas-contenido {
+    grid-template-columns: 1fr;
+  }
+
+  .zonas-panel-formulario {
+    order: 1;
+  }
+}
+
+@media (max-width: 650px) {
+  .zonas-admin {
+    padding: 12px;
+  }
+
+  .zonas-encabezado {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .zonas-estadisticas {
+    grid-template-columns: 1fr;
+  }
+
+  .zonas-mapa {
+    height: 400px;
+  }
+}
+
+
+/* ==========================================
+   ACCIONES DE ZONAS Y SECTORES
+========================================== */
+
+.zonas-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 150px;
+}
+
+.zonas-btn-editar,
+.zonas-btn-activar,
+.zonas-btn-desactivar,
+.zonas-btn-cancelar {
+  border: none;
+  border-radius: 7px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.zonas-btn-editar {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.zonas-btn-activar {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.zonas-btn-desactivar {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.zonas-btn-cancelar {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.zonas-btn-editar:hover,
+.zonas-btn-activar:hover,
+.zonas-btn-desactivar:hover,
+.zonas-btn-cancelar:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.zonas-tabla td {
+  vertical-align: middle;
+}
+
+.zonas-estado.inactiva {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.zonas-estado.activa {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.zonas-listado ul {
+  padding-left: 20px;
+}
+
+.zonas-listado li {
+  padding: 9px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+@media (max-width: 650px) {
+  .zonas-acciones {
+    min-width: 130px;
+  }
+
+  .zonas-acciones button {
+    flex: 1;
+  }
+}
+
+

@@ -14,6 +14,14 @@ import "leaflet/dist/leaflet.css";
 import "./App.css";
 
 import Login from "./Login";
+import DashboardAdmin from "./pages/DashboardAdmin";
+import SidebarAdmin from "./components/SidebarAdmin";
+import IncidenciasAdmin from "./pages/IncidenciasAdmin";
+import EquiposAdmin from "./pages/EquiposAdmin";
+import AsignacionesAdmin from "./pages/AsignacionesAdmin";
+import ReportesAdmin from "./pages/ReportesAdmin";
+import ZonasAdmin from "./pages/ZonasAdmin";
+import MapaCalor from "./components/MapaCalor";
 import { Icono } from "./iconos";
 import { crearIconoEstado, iconoNuevaUbicacion } from "./marcadores";
 import {
@@ -25,6 +33,7 @@ import {
   etiquetaCategoria,
   etiquetaEstado
 } from "./constants";
+import { DivIcon } from "leaflet";
 
 function SelectorUbicacion({ setUbicacion }) {
   useMapEvents({
@@ -167,6 +176,8 @@ function App() {
   const [pestana, setPestana] = useState("reportar");
 
   const [ubicacion, setUbicacion] = useState(null);
+
+  const [seccionAdmin, setSeccionAdmin] = useState("dashboard");
 
   const [formulario, setFormulario] = useState({
     titulo: "",
@@ -594,6 +605,169 @@ function App() {
       />
     );
   }
+
+
+  // PANEL EXCLUSIVO DEL ADMINISTRADOR
+  
+  if (rol === "ADMINISTRADOR") {
+    const nombresSecciones = {
+      dashboard: "Dashboard",
+      incidencias: "Gestión de incidencias",
+      asignaciones: "Asignaciones",
+      equipos: "Equipos de atención",
+      reportes: "Reportes y estadísticas",
+      "mapa-calor": "Mapa de calor",
+      zonas: "Zonas y sectores",
+      usuarios: "Usuarios y roles",
+      categorias: "Categorías",
+      configuracion: "Configuración"
+    };
+
+    return (
+      <div className="app admin-app">
+
+        {/* MENÚ LATERAL */}
+        <SidebarAdmin
+          activeSection={seccionAdmin}
+          onNavigate={setSeccionAdmin}
+        />
+
+        {/* CONTENIDO PRINCIPAL */}
+        <div className="admin-main">
+
+          {/* ENCABEZADO */}
+          <header className="admin-encabezado">
+
+            <div>
+              <h2>{nombresSecciones[seccionAdmin]}</h2>
+              <p>Centro de operaciones municipales</p>
+            </div>
+
+            <div className="encabezado-acciones">
+
+              <span className="chip-sesion">
+                <span className="punto-sesion" />
+                Administrador
+              </span>
+
+              <button
+                type="button"
+                className="boton boton-borde"
+                onClick={cerrarSesion}
+              >
+                <Icono nombre="salir" tamano={18} />
+                Cerrar sesión
+              </button>
+
+            </div>  
+          </header>
+
+          {/* PANTALLAS ADMINISTRATIVAS */}
+          <main className="admin-contenido">
+
+            {/* DASHBOARD */}
+            {seccionAdmin === "dashboard" && (
+              <DashboardAdmin
+                incidencias={incidencias}
+                onVerIncidencias={() => setSeccionAdmin("incidencias")}
+              />
+            )}
+
+            {/* GESTIÓN DE INCIDENCIAS */}
+            {seccionAdmin === "incidencias" && (
+              <IncidenciasAdmin
+                incidencias={incidencias}
+                onCambiarEstado={cambiarEstado}
+              />
+            )}
+
+            {/* EQUIPOS DE ATENCIÓN */}
+            {seccionAdmin === "equipos" && (
+              <EquiposAdmin
+                token={token}
+                apiUrl={API_INCIDENCIAS}
+              />
+            )}
+
+            {/* GESTIÓN DE ASIGNACIONES */}
+            {seccionAdmin === "asignaciones" && (
+              <AsignacionesAdmin
+                token={token}
+                apiUrl={API_INCIDENCIAS}
+              />
+            )}
+
+            {/* MAPA DE CALOR */}
+            {seccionAdmin === "mapa-calor" && (
+              <MapaCalor incidencias={incidencias} />
+            )}
+
+            {/* REPORTES Y ESTADÍSTICAS */}
+            {seccionAdmin === "reportes" && (
+              <ReportesAdmin
+                token={token}
+                apiUrl={API_INCIDENCIAS}
+              />
+            )}
+
+            {/* ZONAS Y SECTORES */}
+            {seccionAdmin === "zonas" && (
+              <ZonasAdmin
+                token={token}
+                apiUrl={API_INCIDENCIAS}
+              />
+            )}
+
+            {/* OTROS MÓDULOS */}
+            {seccionAdmin !== "dashboard" &&
+              seccionAdmin !== "incidencias" && 
+              seccionAdmin !== "equipos" && 
+              seccionAdmin !== "asignaciones" && 
+              seccionAdmin !== "reportes" && 
+              seccionAdmin !== "mapa-calor" && 
+              seccionAdmin !== "zonas" && (
+                // Conserva aquí tu sección de módulos pendientes
+                <section className="admin-modulo-pendiente"> 
+
+                <span className="admin-modulo-etiqueta">
+                  GESTIÓN MUNICIPAL
+                </span>
+
+                <h1>{nombresSecciones[seccionAdmin]}</h1>
+
+                <p>
+                  Este módulo será implementado e integrado
+                  con los microservicios de Incidencias Ayacucho.
+                </p>
+
+                <div className="admin-modulo-info">
+                  <span>◇</span>
+                  <div>
+                    <strong>Módulo en desarrollo</strong>
+                    <p>
+                      Próximamente estará disponible con
+                      funcionalidades y datos del sistema.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  className="boton boton-primario"
+                  onClick={() => setSeccionAdmin("dashboard")}
+                >
+                  Volver al Dashboard
+                </button>
+
+              </section>
+            )}
+
+          </main>
+
+        </div>
+      </div>
+    );
+ }
+
 
   const resumen = [
     { codigo: "TODOS", etiqueta: "Total", valor: totalIncidencias },

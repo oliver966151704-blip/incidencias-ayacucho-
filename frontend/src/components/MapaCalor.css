@@ -1,0 +1,166 @@
+
+.mapa-calor-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+
+.mapa-calor-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mapa-calor-etiqueta {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.mapa-calor-encabezado h1 {
+  color: #172b45;
+  font-size: 27px;
+  margin: 10px 0;
+}
+
+.mapa-calor-encabezado p {
+  color: #7b8798;
+  font-size: 14px;
+}
+
+.mapa-calor-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.mapa-calor-estadisticas article {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(20, 45, 75, 0.06);
+}
+
+.mapa-calor-estadisticas span {
+  display: block;
+  color: #7b8798;
+  font-size: 13px;
+}
+
+.mapa-calor-estadisticas strong {
+  display: block;
+  color: #1769d2;
+  font-size: 28px;
+  margin-top: 10px;
+}
+
+.mapa-calor-filtros {
+  display: flex;
+  align-items: end;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.mapa-calor-filtros div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 200px;
+}
+
+.mapa-calor-filtros label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.mapa-calor-filtros select {
+  padding: 11px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: white;
+}
+
+.mapa-calor-filtros button {
+  padding: 11px 18px;
+  border: 1px solid #2563eb;
+  border-radius: 7px;
+  background: white;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.mapa-calor-contenedor {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(20, 45, 75, 0.06);
+}
+
+.mapa-calor-leyenda {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.mapa-calor-leyenda div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.leyenda-color {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+
+.leyenda-color.baja {
+  background: #22c55e;
+}
+
+.leyenda-color.media {
+  background: #facc15;
+}
+
+.leyenda-color.alta {
+  background: #dc2626;
+}
+
+.mapa-calor-leaflet {
+  width: 100%;
+  height: 520px;
+  border-radius: 9px;
+  z-index: 1;
+}
+
+.mapa-calor-sin-datos {
+  padding: 12px;
+  color: #b45309;
+  font-size: 13px;
+}
+
+.mapa-calor-pie {
+  color: #8792a2;
+  font-size: 12px;
+}
+
+@media (max-width: 800px) {
+  .mapa-calor-estadisticas {
+    grid-template-columns: 1fr;
+  }
+
+  .mapa-calor-leaflet {
+    height: 400px;
+  }
+}
