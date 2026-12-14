@@ -17,7 +17,10 @@ ALGORITHM = os.getenv(
 
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="http://localhost:8000/login"
+    tokenUrl=os.getenv(
+        "TOKEN_URL",
+        "http://localhost:8000/login"
+    )
 )
 
 
