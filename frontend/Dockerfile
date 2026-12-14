@@ -23,6 +23,7 @@ COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 
 ENV PORT=80
+ENV DNS_RESOLVER=127.0.0.11
 ENV USUARIOS_UPSTREAM=usuarios:8000
 ENV INCIDENCIAS_UPSTREAM=incidencias:8001
 

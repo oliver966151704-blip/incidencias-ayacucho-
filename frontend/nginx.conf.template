@@ -5,8 +5,15 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Re-resuelve los nombres de los servicios para no quedarse con IPs viejas
+    # cuando un servicio se redespliega.
+    resolver ${DNS_RESOLVER} valid=10s;
+
     location /api/usuarios/ {
-        proxy_pass http://${USUARIOS_UPSTREAM}/;
+        set $usuarios_upstream ${USUARIOS_UPSTREAM};
+        rewrite ^/api/usuarios/(.*)$ /$1 break;
+        proxy_pass http://$usuarios_upstream;
+        proxy_connect_timeout 5s;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -14,7 +21,10 @@ server {
     }
 
     location /api/incidencias/ {
-        proxy_pass http://${INCIDENCIAS_UPSTREAM}/;
+        set $incidencias_upstream ${INCIDENCIAS_UPSTREAM};
+        rewrite ^/api/incidencias/(.*)$ /$1 break;
+        proxy_pass http://$incidencias_upstream;
+        proxy_connect_timeout 5s;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
