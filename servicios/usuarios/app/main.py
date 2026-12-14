@@ -31,6 +31,7 @@ app.add_middleware(
         "http://localhost:8080",
         "http://192.168.43.231:5173",
         "http://localhost:8001",
+        "https://incidencias-ayacucho-production-7e391889.up.railway.app",
         os.getenv("FRONTEND_URL", "")
     ],
     allow_credentials=True,
