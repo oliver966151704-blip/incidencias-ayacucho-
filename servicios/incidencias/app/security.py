@@ -17,9 +17,11 @@ ALGORITHM = os.getenv(
 
 
 oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="/login"
+    tokenUrl=os.getenv(
+        "TOKEN_URL",
+        "http://localhost:8000/login"
+    )
 )
-
 
 def obtener_usuario_actual(
     token: str = Depends(oauth2_scheme)
